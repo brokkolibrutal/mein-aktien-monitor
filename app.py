@@ -143,6 +143,8 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
     fig.update_layout(
         title=dict(text="Umsatz & Gewinn (EBIT)", font=dict(size=15)),
         barmode="group",
+        bargap=0.52,
+        bargroupgap=0.15,
         height=310,
         autosize=True,
         template="plotly_dark",
