@@ -128,7 +128,6 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
     fig.add_trace(go.Bar(
         x=df["Jahr"],
         y=df["Gewinn"] / divisor,
-        width=0.22,
         name=f"Gewinn [{currency}]",
         marker_color="#0073b7",
         hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Gewinn (EBIT)</extra>",
@@ -136,7 +135,6 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
     fig.add_trace(go.Bar(
         x=df["Jahr"],
         y=df["Umsatz"] / divisor,
-        width=0.22,
         name=f"Umsatz [{currency}]",
         marker_color="#a80d00",
         hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Umsatz</extra>",
@@ -146,7 +144,7 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
         title=dict(text="Umsatz & Gewinn (EBIT)", font=dict(size=15)),
         barmode="group",
         bargap=0.10,
-        bargroupgap=0.15,
+        bargroupgap=0.0,
         height=310,
         autosize=True,
         template="plotly_dark",
