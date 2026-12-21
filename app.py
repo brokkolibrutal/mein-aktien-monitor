@@ -8,7 +8,6 @@ import yfinance as yf
 
 SETTINGS_FILE = "settings.json"
 
-# Optionaler manueller Fallback/Override, falls Yahoo für eine ISIN nichts liefert
 MANUAL_NAMES = {
     # "US4943681035": "Beispiel AG",
 }
@@ -49,7 +48,6 @@ def resolve_symbol_and_name(query: str):
     symbol = q
     name = None
 
-    # 1. Über Yahoo Finance Search API (hilft besonders bei ISINs)
     try:
         resp = requests.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
@@ -66,7 +64,6 @@ def resolve_symbol_and_name(query: str):
     except Exception:
         pass
 
-    # 2. Ergänzung/Absicherung über yfinance info
     if not name:
         try:
             info = yf.Ticker(symbol).info or {}
@@ -75,6 +72,82 @@ def resolve_symbol_and_name(query: str):
             pass
 
     return symbol, (name[:28] if name else None)
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_revenue_and_ebit(symbol: str):
+    """Lädt jährlichen Umsatz und Gewinn (EBIT) aus Yahoo Finance."""
+    t_obj = yf.Ticker(symbol)
+    stmt = t_obj.income_stmt
+    if stmt is None or stmt.empty:
+        return None, None
+
+    # Passende Zeilen in der GuV suchen
+    rev_row = next((r for r in ["Total Revenue", "Operating Revenue"] if r in stmt.index), None)
+    ebit_row = next((r for r in ["EBIT", "Operating Income", "Net Income"] if r in stmt.index), None)
+
+    if not rev_row and not ebit_row:
+        return None, None
+
+    years = []
+    revenues = []
+    ebits = []
+
+    for col in sorted(stmt.columns):
+        year_label = str(col.year) if hasattr(col, "year") else str(col)[:4]
+        rev_val = stmt.loc[rev_row, col] if rev_row else None
+        ebit_val = stmt.loc[ebit_row, col] if ebit_row else None
+
+        years.append(year_label)
+        revenues.append(float(rev_val) if pd.notna(rev_val) else 0.0)
+        ebits.append(float(ebit_val) if pd.notna(ebit_val) else 0.0)
+
+    info = t_obj.info or {}
+    currency = info.get("financialCurrency") or info.get("currency") or "USD"
+
+    df = pd.DataFrame({
+        "Jahr": years[-4:],      # Letzte 4 Geschäftsjahre
+        "Gewinn": ebits[-4:],
+        "Umsatz": revenues[-4:],
+    })
+    return df, currency
+
+
+def build_financials_chart(df: pd.DataFrame, currency: str):
+    """Erstellt das Balkendiagramm 'Umsatz & Gewinn (EBIT)'."""
+    max_val = max(df["Umsatz"].abs().max(), df["Gewinn"].abs().max())
+    if max_val >= 1e9:
+        divisor, unit = 1e9, "Mrd."
+    else:
+        divisor, unit = 1e6, "Mio."
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=df["Jahr"],
+        y=df["Gewinn"] / divisor,
+        name=f"Gewinn [{currency}]",
+        marker_color="#0073b7",  # Blau
+        hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Gewinn (EBIT)</extra>",
+    ))
+    fig.add_trace(go.Bar(
+        x=df["Jahr"],
+        y=df["Umsatz"] / divisor,
+        name=f"Umsatz [{currency}]",
+        marker_color="#a80d00",  # Dunkelrot
+        hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Umsatz</extra>",
+    ))
+
+    fig.update_layout(
+        title="Umsatz & Gewinn (EBIT)",
+        barmode="group",
+        height=300,
+        template="plotly_dark",
+        margin=dict(l=10, r=10, t=40, b=10),
+        legend=dict(orientation="h", yanchor="top", y=-0.18, xanchor="center", x=0.5),
+        yaxis=dict(ticksuffix=f" {unit}", showgrid=True),
+        xaxis=dict(type="category"),
+    )
+    return fig
 
 
 st.set_page_config(page_title="Brokkoli Aktien-Monitor", layout="wide")
@@ -118,11 +191,7 @@ if tickers_input:
                     continue
 
                 info = t_obj.info or {}
-                name = (
-                    resolved_name
-                    or info.get("shortName")
-                    or info.get("longName")
-                )
+                name = resolved_name or info.get("shortName") or info.get("longName")
 
                 data["SMA200"] = data["Close"].rolling(window=200).mean()
                 data["RSI"] = calculate_rsi(data["Close"])
@@ -186,11 +255,26 @@ if tickers_input:
 
                 st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}_{raw_ticker}")
 
+                # Info-Zeile + neuer Button "📊 Umsatz/Gewinn" direkt daneben
                 news_url = f"https://finance.yahoo.com/quote/{resolved_ticker}/news"
-                st.markdown(
-                    f"**P:** {curr_price:.2f} | **RSI:** {curr_rsi:.1f} {rsi_signal} | "
-                    f"**200d:** {dist_sma:+.1f}% {trend_signal}{rule_of_40_str} | [📰 News]({news_url})"
-                )
+                info_col, btn_col = st.columns([3.2, 1.3], vertical_alignment="center")
+                with info_col:
+                    st.markdown(
+                        f"**P:** {curr_price:.2f} | **RSI:** {curr_rsi:.1f} {rsi_signal} | "
+                        f"**200d:** {dist_sma:+.1f}% {trend_signal}{rule_of_40_str} | [📰 News]({news_url})"
+                    )
+                with btn_col:
+                    with st.popover("📊 Umsatz/Gewinn", use_container_width=True):
+                        fin_df, currency = get_revenue_and_ebit(resolved_ticker)
+                        if fin_df is not None and not fin_df.empty:
+                            fin_fig = build_financials_chart(fin_df, currency)
+                            st.plotly_chart(
+                                fin_fig,
+                                use_container_width=True,
+                                key=f"fin_{idx}_{raw_ticker}",
+                            )
+                        else:
+                            st.info(f"Keine Umsatz-/EBIT-Daten für {resolved_ticker} verfügbar.")
 
                 st.divider()
 
