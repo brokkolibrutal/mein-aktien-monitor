@@ -1,7 +1,7 @@
 {
   "ticker_0": "US4943681035", "_comment": "Kimberly-Clark",
   "ticker_1": "US7427181091", "_comment": "Procter & Gamble",
-  "ticker_2": "US3703341046", "_comment": "General Mills",
+  "ticker_2": "DE000ENER6Y0", "_comment": "Siemens Energy",
   "ticker_3": "US6153691059", "_comment": "Moody's",
   "ticker_4": "US81762P1021", "_comment": "ServiceNow",
   "ticker_5": "DE0007164600", "_comment": "SAP SE",
@@ -27,5 +27,5 @@
   "ticker_25": "US5951121038", "_comment": "Micron",
   "ticker_26": "DE000A0LD6E6", "_comment": "Gerresheimer",
   "ticker_27": "US98978V1035", "_comment": "Zoetis",
-  "ticker_28": "DE000ENER6Y0", "_comment": "Siemens Energy"
+  "ticker_28": "US3703341046", "_comment": "General Mills"
 }
