@@ -82,7 +82,6 @@ def get_revenue_and_ebit(symbol: str):
     if stmt is None or stmt.empty:
         return None, None
 
-    # Passende Zeilen in der GuV suchen
     rev_row = next((r for r in ["Total Revenue", "Operating Revenue"] if r in stmt.index), None)
     ebit_row = next((r for r in ["EBIT", "Operating Income", "Net Income"] if r in stmt.index), None)
 
@@ -103,10 +102,14 @@ def get_revenue_and_ebit(symbol: str):
         ebits.append(float(ebit_val) if pd.notna(ebit_val) else 0.0)
 
     info = t_obj.info or {}
-    currency = info.get("financialCurrency") or info.get("currency") or "USD"
+    currency = info.get("financialCurrency") or info.get("currency")
+    if not currency:
+        currency = "EUR" if symbol.upper().endswith(".DE") else "USD"
+    elif symbol.upper().endswith(".DE") and currency == "USD":
+        currency = "EUR"
 
     df = pd.DataFrame({
-        "Jahr": years[-4:],      # Letzte 4 Geschäftsjahre
+        "Jahr": years[-4:],
         "Gewinn": ebits[-4:],
         "Umsatz": revenues[-4:],
     })
@@ -126,31 +129,51 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
         x=df["Jahr"],
         y=df["Gewinn"] / divisor,
         name=f"Gewinn [{currency}]",
-        marker_color="#0073b7",  # Blau
+        marker_color="#0073b7",
         hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Gewinn (EBIT)</extra>",
     ))
     fig.add_trace(go.Bar(
         x=df["Jahr"],
         y=df["Umsatz"] / divisor,
         name=f"Umsatz [{currency}]",
-        marker_color="#a80d00",  # Dunkelrot
+        marker_color="#a80d00",
         hovertemplate=f"%{{y:.2f}} {unit} {currency}<extra>Umsatz</extra>",
     ))
 
     fig.update_layout(
-        title="Umsatz & Gewinn (EBIT)",
+        title=dict(text="Umsatz & Gewinn (EBIT)", font=dict(size=15)),
         barmode="group",
-        height=300,
+        height=310,
+        autosize=True,
         template="plotly_dark",
-        margin=dict(l=10, r=10, t=40, b=10),
-        legend=dict(orientation="h", yanchor="top", y=-0.18, xanchor="center", x=0.5),
-        yaxis=dict(ticksuffix=f" {unit}", showgrid=True),
-        xaxis=dict(type="category"),
+        margin=dict(l=12, r=12, t=42, b=55),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=11),
+        ),
+        yaxis=dict(ticksuffix=f" {unit}", showgrid=True, automargin=True),
+        xaxis=dict(type="category", automargin=True, tickangle=0),
     )
     return fig
 
 
 st.set_page_config(page_title="Brokkoli Aktien-Monitor", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    div[data-testid="stPopoverBody"] {
+        width: min(560px, 92vw) !important;
+        max-width: 92vw !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 saved_tickers = load_settings()
 
@@ -255,7 +278,6 @@ if tickers_input:
 
                 st.plotly_chart(fig, use_container_width=True, key=f"chart_{idx}_{raw_ticker}")
 
-                # Info-Zeile + neuer Button "📊 Umsatz/Gewinn" direkt daneben
                 news_url = f"https://finance.yahoo.com/quote/{resolved_ticker}/news"
                 info_col, btn_col = st.columns([3.2, 1.3], vertical_alignment="center")
                 with info_col:
