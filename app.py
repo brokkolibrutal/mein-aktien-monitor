@@ -143,16 +143,16 @@ def build_financials_chart(df: pd.DataFrame, currency: str):
     fig.update_layout(
         title=dict(text="Umsatz & Gewinn (EBIT)", font=dict(size=15)),
         barmode="group",
-        bargap=0.10,
-        bargroupgap=0.0,
-        height=310,
+        bargap=0.10,       # ~10% Lücke zwischen den Jahresblöcken
+        bargroupgap=0.0,   # Blau und Rot direkt nebeneinander ohne Lücke
+        height=300,
         autosize=True,
         template="plotly_dark",
-        margin=dict(l=12, r=12, t=42, b=55),
+        margin=dict(l=10, r=10, t=40, b=52),
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.22,
+            y=-0.20,
             xanchor="center",
             x=0.5,
             font=dict(size=11),
@@ -169,8 +169,8 @@ st.markdown(
     """
     <style>
     div[data-testid="stPopoverBody"] {
-        width: min(560px, 92vw) !important;
-        max-width: 92vw !important;
+        width: min(430px, 88vw) !important;
+        max-width: 88vw !important;
     }
     </style>
     """,
